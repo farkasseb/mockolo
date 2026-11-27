@@ -108,11 +108,11 @@ import Testing
     }
 
     @Test(arguments: [
-        (#"{ sourcez: [] }"#, "sourcez: unknown key"),
-        (#"{ sources: "x" }"#, "sources: expected"),
+        (#"{ dependencies: { A: [1] } }"#, "dependencies.A[0]: Expected to decode String"),
         (#"{ sources: ["Missing"], destination: "Mocks.swift" }"#, "sources[0]: no such file or directory"),
         (#"{ dependencies: { "": [] } }"#, "dependencies: module name must not be empty"),
-        (#"{ loggingLevel: 1.5 }"#, "loggingLevel: expected integer"),
+        (#"{ loggingLevel: 5 }"#, "loggingLevel: expected 0, 1, 2 or 3"),
+        (#"{ sources: [ }"#, "The given data was not valid JSON."),
     ])
     func invalidConfigFails(config: String, message: String) throws {
         let result = try runMockolo(config: config)

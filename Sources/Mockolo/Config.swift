@@ -41,7 +41,16 @@ struct ConfigFile {
         guard let data = FileManager.default.contents(atPath: path) else {
             throw ValidationError("\(path): could not read file")
         }
-        let config = try ConfigSchema.decode(data, path: path)
+        let decoder = JSONDecoder()
+        #if canImport(Darwin) || compiler(>=6.0)
+        decoder.allowsJSON5 = true
+        #endif
+        let config: Config
+        do {
+            config = try decoder.decode(Config.self, from: data)
+        } catch let error as DecodingError {
+            throw ValidationError("\(path): \(message(for: error))")
+        }
         if config.module?.isEmpty == true {
             throw ValidationError("\(path): module: must not be empty")
         }
@@ -86,6 +95,25 @@ struct ConfigFile {
             }
         }
         return result
+    }
+
+    private static func message(for error: DecodingError) -> String {
+        let context: DecodingError.Context
+        switch error {
+        case .typeMismatch(_, let c), .valueNotFound(_, let c), .keyNotFound(_, let c), .dataCorrupted(let c):
+            context = c
+        @unknown default:
+            return "\(error)"
+        }
+        let keyPath = context.codingPath
+            .map { $0.intValue.map { "[\($0)]" } ?? ".\($0.stringValue)" }
+            .joined(separator: "")
+            .drop { $0 == "." }
+        let underlying = context.underlyingError.map {
+            ($0 as NSError).userInfo[NSDebugDescriptionErrorKey] as? String ?? "\($0)"
+        }
+        let detail = [context.debugDescription, underlying].compactMap { $0 }.joined(separator: " ")
+        return keyPath.isEmpty ? detail : "\(keyPath): \(detail)"
     }
 }
 
